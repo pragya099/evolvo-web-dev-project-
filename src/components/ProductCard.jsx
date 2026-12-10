@@ -1,22 +1,50 @@
-function ProductCard({ product, addToCart }) {
+function ProductCard({
+  product,
+  addToCart,
+  addToWishlist,
+  wishlist = [],
+}) {
+  const isWishlisted = wishlist.some(
+    (item) => item.id === product.id
+  );
+
   return (
     <div className="product-card">
       <div className="product-image">
         <span>{product.emoji}</span>
+
+        <button
+          className={`wishlist-overlay ${
+            isWishlisted ? "active" : ""
+          }`}
+          onClick={() => addToWishlist(product)}
+          aria-label={
+            isWishlisted
+              ? "Already in Wishlist"
+              : "Add to Wishlist"
+          }
+        >
+          {isWishlisted ? "♥" : "♡"}
+        </button>
       </div>
 
       <div className="product-info">
-        <p className="product-category">{product.category}</p>
+        <p className="product-category">
+          {product.category}
+        </p>
 
         <h3>{product.name}</h3>
 
         <div className="product-bottom">
-          <p className="product-price">
+          <strong>
             ₹{product.price.toLocaleString("en-IN")}
-          </p>
+          </strong>
 
-          <button onClick={() => addToCart(product)}>
-            Add
+          <button
+            className="add-cart-btn"
+            onClick={() => addToCart(product)}
+          >
+            Add to Cart
           </button>
         </div>
       </div>

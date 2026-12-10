@@ -1,35 +1,113 @@
 import { useState } from 'react'
 import './App.css'
+
 import products from './data/product.js'
-import ProductCard from './components/ProductCard'
-import CartPanel from './components/CartPanel'
+
 import Navbar from './components/Navbar'
+import CartPanel from './components/CartPanel'
+import ProductList from './components/ProductList'
+import ProductListing from './components/ProductListing'
+import CategorySection from './components/CategorySection'
+import About from './components/About'
+import Login from './components/Login'
+import Signup from './components/SignUp'
+import AIAssistant from './components/AIAssistent'
+import MyOrders from './components/MyOrders'
+import MyProfile from './components/MyProfile'
+import MyResale from './components/MyResale'
+import Checkout from './components/CheckoutPage'
+import Footer from './components/Footer'
+import MyAccount from './components/MyAccount'
+import AccountSettings from './components/AccountSettings'
+import ResaleMarketplace from './components/ResaleMarketplace'
+import OrderTracking from './components/OrderTracking'
+import Wishlist from './components/WishList'
 
 function App() {
+  const [currentPage, setCurrentPage] = useState('home')
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState('All')
   const [cart, setCart] = useState([])
   const [cartOpen, setCartOpen] = useState(false)
+  const [wishlist, setWishlist] = useState([])
 
-  // Filter products using the search text
-  const filteredProducts = products.filter((product) =>
-    `${product.name} ${product.category}`
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleNavigate = (event, destination) => {
+    if (event) event.preventDefault()
+    if (!destination) return
+
+    setCartOpen(false)
+
+    if (destination.startsWith('#')) {
+      setCurrentPage('home')
+
+      window.setTimeout(() => {
+        document.querySelector(destination)?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        })
+      }, 100)
+
+      return
+    }
+
+    setCurrentPage(destination)
+    scrollToTop()
+  }
+
+  const handleCategorySelect = (category) => {
+    setSelectedCategory(category)
+    setSearchTerm('')
+    setSearchOpen(false)
+    setCurrentPage('products')
+    scrollToTop()
+  }
+
+  const showAllProducts = () => {
+    setSelectedCategory('All')
+    setSearchTerm('')
+    setSearchOpen(false)
+    setCurrentPage('products')
+    scrollToTop()
+  }
+
+  const showSearchResults = () => {
+    setSelectedCategory('All')
+    setCurrentPage('products')
+    setSearchOpen(false)
+    scrollToTop()
+  }
+
+  const filteredProducts = products.filter((product) => {
+    const searchableText = `${product.name ?? ''} ${product.category ?? ''}`
       .toLowerCase()
-      .includes(searchTerm.trim().toLowerCase()),
-  )
 
-  // Add a product to the cart
+    const matchesSearch = searchableText.includes(
+      searchTerm.trim().toLowerCase()
+    )
+
+    const matchesCategory =
+      selectedCategory === 'All' ||
+      product.category === selectedCategory
+
+    return matchesSearch && matchesCategory
+  })
+
   const addToCart = (product) => {
     setCart((currentCart) => {
       const existingProduct = currentCart.find(
-        (item) => item.id === product.id,
+        (item) => item.id === product.id
       )
 
       if (existingProduct) {
         return currentCart.map((item) =>
           item.id === product.id
             ? { ...item, quantity: item.quantity + 1 }
-            : item,
+            : item
         )
       }
 
@@ -39,52 +117,222 @@ function App() {
     setCartOpen(true)
   }
 
-  // Increase product quantity
   const increaseQuantity = (productId) => {
     setCart((currentCart) =>
       currentCart.map((item) =>
         item.id === productId
           ? { ...item, quantity: item.quantity + 1 }
-          : item,
-      ),
+          : item
+      )
     )
   }
 
-  // Decrease product quantity
   const decreaseQuantity = (productId) => {
     setCart((currentCart) =>
       currentCart
         .map((item) =>
           item.id === productId
             ? { ...item, quantity: item.quantity - 1 }
-            : item,
+            : item
         )
-        .filter((item) => item.quantity > 0),
+        .filter((item) => item.quantity > 0)
     )
   }
 
-  // Remove a product completely
   const removeFromCart = (productId) => {
     setCart((currentCart) =>
-      currentCart.filter((item) => item.id !== productId),
+      currentCart.filter((item) => item.id !== productId)
     )
   }
 
-  // Calculate total number of items
+ const addToWishlist = (product) => {
+  setWishlist((currentWishlist) => {
+    const alreadyExists = currentWishlist.some(
+      (item) => item.id === product.id
+    )
+
+    if (alreadyExists) {
+      return currentWishlist.filter(
+        (item) => item.id !== product.id
+      )
+    }
+
+    return [...currentWishlist, product]
+  })
+}
+
   const cartCount = cart.reduce(
     (total, item) => total + item.quantity,
-    0,
+    0
   )
 
-  // Calculate total price
   const cartTotal = cart.reduce(
     (total, item) => total + item.price * item.quantity,
-    0,
+    0
   )
+
+  const renderHome = () => (
+    <>
+      <section className="hero-section" id="home">
+        <div className="hero-content">
+          <p className="eyebrow">A SMARTER WAY TO SHOP</p>
+
+          <h1>
+            Shopping that
+            <br />
+            <span>evolves with you.</span>
+          </h1>
+
+          <p className="hero-description">
+            Discover products that fit your needs, your budget, and your
+            lifestyle. Let AI help you make smarter shopping decisions.
+          </p>
+
+          <div className="hero-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={showAllProducts}
+            >
+              Explore Products →
+            </button>
+
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => handleNavigate(null, 'ai')}
+            >
+              ✨ Meet Your AI Assistant
+            </button>
+          </div>
+
+          <div className="hero-note">
+            <span>✦</span> Better choices. Smarter shopping.
+          </div>
+        </div>
+
+        <div className="hero-visual">
+          <div className="visual-circle">
+            <div className="floating-card card-top">
+              ✨ AI-powered recommendations
+            </div>
+
+            <div className="shopping-bag">🛍️</div>
+
+            <div className="floating-card card-bottom">
+              ✓ Made for your needs
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="categories">
+        <CategorySection onCategorySelect={handleCategorySelect} />
+      </div>
+
+      <section className="products-section" id="products">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">OUR COLLECTION</p>
+            <h2>Picked for everyday life.</h2>
+          </div>
+
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={showAllProducts}
+          >
+            View All Products →
+          </button>
+        </div>
+
+        <ProductList
+           products={filteredProducts}
+           addToCart={addToCart}
+           addToWishlist={addToWishlist}
+           wishlist={wishlist}
+         />
+      </section>
+
+      <section className="ai-section" id="about">
+        <div>
+          <p className="eyebrow">INTRODUCING EVOLVO AI</p>
+          <h2>
+            Don&apos;t just shop.
+            <br />
+            <span>Shop smarter.</span>
+          </h2>
+        </div>
+
+        <p>
+          Tell us what you need and your budget. EVOLVO will help you
+          discover suitable products and compare your options, so you can
+          make the final decision confidently.
+        </p>
+
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={() => handleNavigate(null, 'ai')}
+        >
+          Discover Smart Shopping →
+        </button>
+      </section>
+    </>
+  )
+
+  const renderPage = () => {
+    switch (currentPage) {
+      case 'home':
+        return renderHome()
+      case 'products':
+  return (
+    <ProductListing
+      products={filteredProducts}
+      addToCart={addToCart}
+      addToWishlist={addToWishlist}
+      wishlist={wishlist}
+    />
+  )
+      case 'about':
+        return <About />
+      case 'login':
+        return <Login onNavigate={handleNavigate} />
+      case 'signup':
+        return <Signup onNavigate={handleNavigate} />
+      case 'ai':
+        return <AIAssistant />
+      case 'account':
+        return <MyAccount onNavigate={handleNavigate} />
+      case 'profile':
+        return <MyProfile />
+      case 'orders':
+        return <MyOrders />
+      case 'tracking':
+        return <OrderTracking />
+      case 'resale':
+        return <MyResale />
+      case 'marketplace':
+        return <ResaleMarketplace addToCart={addToCart} />
+      case 'wishlist':
+        return (
+          <Wishlist
+            wishlist={wishlist}
+            setWishlist={setWishlist}
+            addToCart={addToCart}
+          />
+        )
+      case 'settings':
+        return <AccountSettings />
+      case 'checkout':
+        return <Checkout cart={cart} cartTotal={cartTotal} />
+      default:
+        return renderHome()
+    }
+  }
 
   return (
     <div className="app">
-      {/* Navigation Bar */}
       <Navbar
         searchOpen={searchOpen}
         setSearchOpen={setSearchOpen}
@@ -92,9 +340,22 @@ function App() {
         setSearchTerm={setSearchTerm}
         cartCount={cartCount}
         setCartOpen={setCartOpen}
+        onNavigate={handleNavigate}
       />
 
-      {/* Shopping Cart Component */}
+      {searchOpen && searchTerm.trim() && (
+        <div className="search-results">
+          <p>{filteredProducts.length} matching products found</p>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={showSearchResults}
+          >
+            View Search Results →
+          </button>
+        </div>
+      )}
+
       <CartPanel
         cart={cart}
         cartCount={cartCount}
@@ -106,160 +367,10 @@ function App() {
         removeFromCart={removeFromCart}
       />
 
-      <main>
-        {/* Hero Section */}
-        <section className="hero-section" id="home">
-          <div className="hero-content">
-            <p className="eyebrow">A SMARTER WAY TO SHOP</p>
-
-            <h1>
-              Shopping that
-              <br />
-              <span>evolves with you.</span>
-            </h1>
-
-            <p className="hero-description">
-              Discover products that fit your needs, your budget,
-              and your lifestyle. Let AI help you make smarter
-              shopping decisions.
-            </p>
-
-            <div className="hero-actions">
-              <a href="#products" className="primary-btn">
-                Explore Products →
-              </a>
-
-              <button className="secondary-btn">
-                ✨ Meet Your AI Assistant
-              </button>
-            </div>
-
-            <div className="hero-note">
-              <span>✦</span> Better choices. Smarter shopping.
-            </div>
-          </div>
-
-          <div className="hero-visual">
-            <div className="visual-circle">
-              <div className="floating-card card-top">
-                ✨ AI-powered recommendations
-              </div>
-
-              <div className="shopping-bag">🛍️</div>
-
-              <div className="floating-card card-bottom">
-                ✓ Made for your needs
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Categories Section */}
-        <section
-          className="categories-section"
-          id="categories"
-        >
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">EXPLORE OUR STORE</p>
-              <h2>Find what you need.</h2>
-            </div>
-
-            <p>Everything you need, all in one place.</p>
-          </div>
-
-          <div className="category-grid">
-            <a href="#products" className="category-card">
-              <span className="category-icon">💻</span>
-              <h3>Electronics</h3>
-              <p>Tech for everyday life</p>
-            </a>
-
-            <a href="#products" className="category-card">
-              <span className="category-icon">👕</span>
-              <h3>Fashion</h3>
-              <p>Find your everyday style</p>
-            </a>
-
-            <a href="#products" className="category-card">
-              <span className="category-icon">🏠</span>
-              <h3>Home & Living</h3>
-              <p>Make your space yours</p>
-            </a>
-
-            <a href="#products" className="category-card">
-              <span className="category-icon">📚</span>
-              <h3>Study & Office</h3>
-              <p>Build your ideal workspace</p>
-            </a>
-          </div>
-        </section>
-
-        {/* Products Section */}
-        <section className="products-section" id="products">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">OUR COLLECTION</p>
-              <h2>Picked for everyday life.</h2>
-            </div>
-
-            <p>Explore products across categories.</p>
-          </div>
-
-          <div className="product-grid">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                addToCart={addToCart}
-              />
-            ))}
-
-            {filteredProducts.length === 0 && (
-              <p className="no-results">
-                No products found. Try another search.
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* AI Introduction Section */}
-        <section className="ai-section" id="about">
-          <div>
-            <p className="eyebrow">INTRODUCING EVOLVO AI</p>
-
-            <h2>
-              Don't just shop.
-              <br />
-              <span>Shop smarter.</span>
-            </h2>
-          </div>
-
-          <p>
-            Tell us what you need and your budget. EVOLVO will
-            help you discover suitable products and compare your
-            options, so you can make the final decision confidently.
-          </p>
-
-          <button className="primary-btn">
-            Discover Smart Shopping →
-          </button>
-        </section>
-
-        {/* Footer */}
-        <footer className="footer">
-          <a href="#home" className="brand">
-            EVOLVO<span>.</span>
-          </a>
-
-          <p>Intelligent commerce. Evolving with you.</p>
-
-          <p>© 2026 EVOLVO. Built for smarter shopping.</p>
-        </footer>
-      </main>
+      <main>{renderPage()}</main>
+      <Footer />
     </div>
   )
 }
 
 export default App
-
