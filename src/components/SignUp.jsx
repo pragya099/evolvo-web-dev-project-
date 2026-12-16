@@ -1,258 +1,86 @@
+import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { registerUser } from "../services/api";
+import { useAuth } from "../context/auth";
+import { useToast } from "../context/toast";
+import { Field } from "./ui/Misc";
 
-import { useState } from 'react'
+export default function SignUp() {
+  const { user, login } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from || "/";
 
-function Signup({ onNavigate }) {
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    mobile: '',
-    password: '',
-    confirmPassword: '',
-  })
+  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", confirm: "" });
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [errors, setErrors] = useState({})
+  if (user) return <Navigate to={from} replace />;
 
-  const [successMessage, setSuccessMessage] = useState('')
+  const change = (event) => setForm((f) => ({ ...f, [event.target.name]: event.target.value }));
 
-  // Validate individual form fields
-  const validateForm = () => {
-    const newErrors = {}
-
-    // Name validation: only letters and spaces
-    const nameRegex = /^[A-Za-z]+(?:[ ]+[A-Za-z]+)*$/
-
-    if (!nameRegex.test(formData.fullName.trim())) {
-      newErrors.fullName =
-        'Name should contain only letters and spaces.'
+  const submit = async (event) => {
+    event.preventDefault();
+    const found = {};
+    if (form.name.trim().length < 2) found.name = "Enter your full name.";
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) found.email = "Enter a valid email address.";
+    if (form.phone && !/^\+?[0-9\s-]{7,15}$/.test(form.phone)) found.phone = "Enter a valid phone number.";
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) {
+      found.password = "Use at least 8 characters with a letter and a number.";
     }
+    if (form.confirm !== form.password) found.confirm = "Passwords do not match.";
+    setErrors(found);
+    setServerError("");
+    if (Object.keys(found).length) return;
 
-    // Email validation
-    const emailRegex =
-      /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
-
-    if (!emailRegex.test(formData.email.trim())) {
-      newErrors.email = 'Please enter a valid email address.'
+    setLoading(true);
+    try {
+      const data = await registerUser({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        ...(form.phone ? { phone: form.phone.trim() } : {}),
+      });
+      login(data.token, data.user);
+      toast.success("Account created. Welcome to EVOLVO!");
+      navigate(from, { replace: true });
+    } catch (error) {
+      setServerError(error.message);
+    } finally {
+      setLoading(false);
     }
-
-    // Mobile validation
-    const mobileRegex = /^[6-9]\d{9}$/
-
-    if (!mobileRegex.test(formData.mobile)) {
-      newErrors.mobile =
-        'Enter a valid 10-digit mobile number.'
-    }
-
-    // Password validation
-    const passwordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/
-
-    if (!passwordRegex.test(formData.password)) {
-      newErrors.password =
-        'Password must have 8 characters, uppercase, lowercase, number and special character.'
-    }
-
-    // Confirm password validation
-    if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword =
-        'Passwords do not match.'
-    }
-
-    setErrors(newErrors)
-
-    return Object.keys(newErrors).length === 0
-  }
-
-  // Handle input changes
-  const handleChange = (event) => {
-    const { name, value } = event.target
-
-    setFormData((previousData) => ({
-      ...previousData,
-      [name]: value,
-    }))
-
-    setErrors((previousErrors) => ({
-      ...previousErrors,
-      [name]: '',
-    }))
-
-    setSuccessMessage('')
-  }
-
-  // Handle registration form submission
-  const handleSubmit = (event) => {
-    event.preventDefault()
-
-    if (validateForm()) {
-      setSuccessMessage(
-        'Registration details validated successfully! Backend integration will be added later.'
-      )
-
-      console.log('Registration form validated:', {
-        fullName: formData.fullName,
-        email: formData.email,
-        mobile: formData.mobile,
-      })
-    }
-  }
+  };
 
   return (
-    <section className="auth-page">
-      <div className="auth-container">
+    <div className="auth-page">
+      <form className="auth-card" onSubmit={submit} noValidate>
+        <p className="eyebrow">Join EVOLVO</p>
+        <h1>Create your account</h1>
+        <p className="muted">Shop, track orders and resell what you own.</p>
 
-        {/* Registration Header */}
-        <div className="auth-header">
-          <h1>Create Your Account</h1>
-          <p>
-            Join EVOLVO and start your smarter shopping journey.
-          </p>
-        </div>
+        {serverError && <div className="alert alert-error" role="alert">{serverError}</div>}
 
-        {/* Registration Form */}
-        <form
-          className="auth-form"
-          onSubmit={handleSubmit}
-          noValidate
-        >
+        <Field label="Full name" id="name" error={errors.name}>
+          <input id="name" name="name" autoComplete="name" value={form.name} onChange={change} />
+        </Field>
+        <Field label="Email" id="email" error={errors.email}>
+          <input id="email" name="email" type="email" autoComplete="email" value={form.email} onChange={change} />
+        </Field>
+        <Field label="Phone (optional)" id="phone" error={errors.phone}>
+          <input id="phone" name="phone" type="tel" autoComplete="tel" value={form.phone} onChange={change} />
+        </Field>
+        <Field label="Password" id="password" error={errors.password} hint="At least 8 characters, with a letter and a number.">
+          <input id="password" name="password" type="password" autoComplete="new-password" value={form.password} onChange={change} />
+        </Field>
+        <Field label="Confirm password" id="confirm" error={errors.confirm}>
+          <input id="confirm" name="confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={change} />
+        </Field>
 
-          {/* Full Name */}
-          <label htmlFor="fullName">Full Name</label>
-
-          <input
-            type="text"
-            id="fullName"
-            name="fullName"
-            placeholder="Enter your full name"
-            value={formData.fullName}
-            onChange={handleChange}
-            required
-          />
-
-          {errors.fullName && (
-            <small className="form-error">
-              {errors.fullName}
-            </small>
-          )}
-
-          {/* Email */}
-          <label htmlFor="email">Email Address</label>
-
-          <input
-            type="email"
-            id="email"
-            name="email"
-            placeholder="Enter your email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-          />
-
-          {errors.email && (
-            <small className="form-error">
-              {errors.email}
-            </small>
-          )}
-
-          {/* Mobile Number */}
-          <label htmlFor="mobile">Mobile Number</label>
-
-          <input
-            type="tel"
-            id="mobile"
-            name="mobile"
-            placeholder="Enter your 10-digit mobile number"
-            value={formData.mobile}
-            onChange={(event) => {
-              const value = event.target.value
-                .replace(/\D/g, '')
-                .slice(0, 10)
-
-              handleChange({
-                target: {
-                  name: 'mobile',
-                  value,
-                },
-              })
-            }}
-            maxLength="10"
-            required
-          />
-
-          {errors.mobile && (
-            <small className="form-error">
-              {errors.mobile}
-            </small>
-          )}
-
-          {/* Password */}
-          <label htmlFor="password">Password</label>
-
-          <input
-            type="password"
-            id="password"
-            name="password"
-            placeholder="Create a password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-          />
-
-          {errors.password && (
-            <small className="form-error">
-              {errors.password}
-            </small>
-          )}
-
-          {/* Confirm Password */}
-          <label htmlFor="confirmPassword">
-            Confirm Password
-          </label>
-
-          <input
-            type="password"
-            id="confirmPassword"
-            name="confirmPassword"
-            placeholder="Confirm your password"
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            required
-          />
-
-          {errors.confirmPassword && (
-            <small className="form-error">
-              {errors.confirmPassword}
-            </small>
-          )}
-
-          {/* Success Message */}
-          {successMessage && (
-            <p className="form-message success">
-              {successMessage}
-            </p>
-          )}
-
-          {/* Submit Button */}
-          <button type="submit">
-            Create Account
-          </button>
-
-        </form>
-
-        {/* Login Navigation */}
-        <p className="auth-switch">
-          Already have an account?{' '}
-
-          <a
-            href="/login"
-            onClick={(event) => onNavigate(event, 'login')}
-          >
-            Login
-          </a>
-        </p>
-
-      </div>
-    </section>
-  )
+        <button className="btn btn-primary btn-block btn-lg" disabled={loading}>{loading ? "Creating account…" : "Create account"}</button>
+        <p className="auth-switch">Already have an account? <Link to="/login" state={{ from }}>Log in</Link></p>
+      </form>
+    </div>
+  );
 }
-
-export default Signup

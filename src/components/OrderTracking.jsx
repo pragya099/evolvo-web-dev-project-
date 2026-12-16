@@ -1,114 +1,62 @@
-import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import useAsync from "../hooks/useAsync";
+import { trackOrder } from "../services/api";
+import { ORDER_STATUS_LABELS, formatDate, formatPrice, shortId } from "../utils/format";
+import { ErrorState, ListSkeleton } from "./ui/States";
+import { PageHeader, StatusBadge } from "./ui/Misc";
+import { CheckIcon } from "./ui/Icons";
 
-const orders = [
-  {
-    id: "EVO1001",
-    product: "Wireless Headphones",
-    price: 1499,
-    orderDate: "05 Dec 2026",
-    expectedDelivery: "12 Dec 2026",
-    status: "Shipped",
-    currentStep: 2,
-  },
-  {
-    id: "EVO1002",
-    product: "Minimal Desk Lamp",
-    price: 899,
-    orderDate: "07 Dec 2026",
-    expectedDelivery: "14 Dec 2026",
-    status: "Processing",
-    currentStep: 1,
-  },
-];
+const STEPS = ["placed", "confirmed", "processing", "shipped", "out_for_delivery", "delivered"];
 
-const trackingSteps = [
-  "Order Placed",
-  "Processing",
-  "Shipped",
-  "Out for Delivery",
-  "Delivered",
-];
+export default function OrderTracking() {
+  const { id } = useParams();
+  const { data, loading, error, reload } = useAsync(() => trackOrder(id), [id]);
 
-function OrderTracking() {
-  const [selectedOrder, setSelectedOrder] = useState(orders[0]);
+  if (error) return <div className="page"><ErrorState error={error} onRetry={reload} /></div>;
+  if (loading && !data) return <div className="page"><ListSkeleton rows={2} /></div>;
+
+  const t = data.tracking;
+  const cancelled = t.status === "cancelled";
+  const reached = new Map(t.history.map((h) => [h.status, h.at]));
+  const currentIndex = STEPS.indexOf(t.status);
 
   return (
-    <section className="order-tracking">
-      <div className="tracking-heading">
-        <span>EVOLVO ORDERS</span>
-        <h1>Track Your Order</h1>
-        <p>Stay updated on your order's journey.</p>
-      </div>
+    <div className="page narrow">
+      <PageHeader
+        eyebrow="Order tracking"
+        title={`Order #${shortId(t.orderId)}`}
+        subtitle={`Placed ${formatDate(t.placedAt, true)}`}
+        actions={<StatusBadge status={t.status} label={ORDER_STATUS_LABELS[t.status]} />}
+      />
 
-      <div className="tracking-container">
-        <div className="tracking-order-list">
-          <h3>Your Orders</h3>
+      {cancelled && <div className="alert alert-error">This order was cancelled{reached.get("cancelled") ? ` on ${formatDate(reached.get("cancelled"), true)}` : ""}.</div>}
 
-          {orders.map((order) => (
-            <button
-              key={order.id}
-              className={`tracking-order-item ${
-                selectedOrder.id === order.id ? "active" : ""
-              }`}
-              onClick={() => setSelectedOrder(order)}
-            >
-              <strong>{order.product}</strong>
-              <span>Order ID: {order.id}</span>
-              <span>₹{order.price}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="tracking-details">
-          <div className="tracking-product-info">
-            <div>
-              <span>ORDER ID</span>
-              <h3>{selectedOrder.id}</h3>
-            </div>
-
-            <div>
-              <span>ORDER DATE</span>
-              <h3>{selectedOrder.orderDate}</h3>
-            </div>
-          </div>
-
-          <div className="tracking-delivery">
-            <span>EXPECTED DELIVERY</span>
-            <h2>{selectedOrder.expectedDelivery}</h2>
-            <p>
-              Current Status: <strong>{selectedOrder.status}</strong>
-            </p>
-          </div>
-
-          <div className="tracking-timeline">
-            <h3>Order Progress</h3>
-
-            {trackingSteps.map((step, index) => {
-              const completed = index < selectedOrder.currentStep;
-              const current = index === selectedOrder.currentStep;
-
-              return (
-                <div className="timeline-step" key={step}>
-                  <div
-                    className={`timeline-circle ${
-                      completed ? "completed" : ""
-                    } ${current ? "current" : ""}`}
-                  >
-                    {completed ? "✓" : index + 1}
-                  </div>
-
-                  <div className="timeline-text">
-                    <strong>{step}</strong>
-                    {current && <span>Current Status</span>}
-                  </div>
+      <section className="panel">
+        <ol className="timeline">
+          {STEPS.map((step, index) => {
+            const done = !cancelled && index <= currentIndex;
+            const active = !cancelled && index === currentIndex;
+            return (
+              <li key={step} className={`${done ? "done" : ""} ${active ? "active" : ""}`}>
+                <span className="dot">{done ? <CheckIcon size={14} /> : null}</span>
+                <div>
+                  <strong>{ORDER_STATUS_LABELS[step]}</strong>
+                  <small className="muted">{reached.get(step) ? formatDate(reached.get(step), true) : "Pending"}</small>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </section>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="panel info-grid">
+        <div><h3>Tracking number</h3><p>{t.trackingNumber || "Will be added when your order ships"}</p></div>
+        <div><h3>Delivering to</h3><p>{t.shippingAddress.fullName}<br />{t.shippingAddress.addressLine}, {t.shippingAddress.city}, {t.shippingAddress.state} {t.shippingAddress.postalCode}</p></div>
+        <div><h3>Payment</h3><p>{t.paymentMethod === "cod" ? "Cash on delivery" : "Online"} · {t.paymentStatus}<br />Total {formatPrice(t.totalAmount)}</p></div>
+      </section>
+
+      <p className="note">Status updates are entered by the EVOLVO team. Live courier tracking is not connected yet.</p>
+      <Link to="/orders" className="inline-link">← Back to my orders</Link>
+    </div>
   );
 }
-
-export default OrderTracking;

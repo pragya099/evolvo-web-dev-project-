@@ -1,121 +1,87 @@
-import { useState } from 'react'
+import { useState } from "react";
+import { useAuth } from "../context/auth";
+import { useToast } from "../context/toast";
+import { changePassword, updateProfile } from "../services/api";
+import { Field, PageHeader } from "./ui/Misc";
 
-function AccountSettings() {
-  const [settings, setSettings] = useState({
-    orderUpdates: true,
-    resaleUpdates: true,
-    promotionalEmails: false,
-    profileVisibility: true,
-  })
+export default function AccountSettings() {
+  const { user, setUser, logout } = useAuth();
+  const toast = useToast();
 
-  const [message, setMessage] = useState('')
+  const [profile, setProfile] = useState({ name: user.name, phone: user.phone || "" });
+  const [profileErrors, setProfileErrors] = useState({});
+  const [savingProfile, setSavingProfile] = useState(false);
 
-  const handleToggle = (event) => {
-    const { name, checked } = event.target
+  const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [pwErrors, setPwErrors] = useState({});
+  const [savingPw, setSavingPw] = useState(false);
 
-    setSettings((previous) => ({
-      ...previous,
-      [name]: checked,
-    }))
+  const saveProfile = async (event) => {
+    event.preventDefault();
+    const found = {};
+    if (profile.name.trim().length < 2) found.name = "Enter your full name.";
+    if (profile.phone && !/^\+?[0-9\s-]{7,15}$/.test(profile.phone)) found.phone = "Enter a valid phone number.";
+    setProfileErrors(found);
+    if (Object.keys(found).length) return;
 
-    setMessage('')
-  }
+    setSavingProfile(true);
+    try {
+      const data = await updateProfile({ name: profile.name.trim(), phone: profile.phone.trim() });
+      setUser(data.user);
+      toast.success("Profile updated");
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
-  const handleSave = () => {
-    // Temporary frontend save
-    setMessage('Your preferences have been saved successfully!')
-  }
+  const savePassword = async (event) => {
+    event.preventDefault();
+    const found = {};
+    if (!pw.currentPassword) found.currentPassword = "Enter your current password.";
+    if (pw.newPassword.length < 8 || !/[A-Za-z]/.test(pw.newPassword) || !/\d/.test(pw.newPassword)) found.newPassword = "Use at least 8 characters with a letter and a number.";
+    if (pw.confirm !== pw.newPassword) found.confirm = "Passwords do not match.";
+    setPwErrors(found);
+    if (Object.keys(found).length) return;
+
+    setSavingPw(true);
+    try {
+      await changePassword({ currentPassword: pw.currentPassword, newPassword: pw.newPassword });
+      toast.success("Password changed");
+      setPw({ currentPassword: "", newPassword: "", confirm: "" });
+    } catch (error) {
+      setPwErrors({ currentPassword: error.status === 401 ? error.message : undefined, newPassword: error.status !== 401 ? error.message : undefined });
+    } finally {
+      setSavingPw(false);
+    }
+  };
 
   return (
-    <section className="settings-page">
-      <div className="page-heading">
-        <p className="section-label">PERSONALIZE YOUR EXPERIENCE</p>
-        <h1>Account Settings</h1>
-        <p>Manage your notifications and privacy preferences.</p>
-      </div>
+    <div className="page narrow">
+      <PageHeader eyebrow="Account" title="Profile & settings" />
 
-      <div className="settings-container">
+      <form className="panel" onSubmit={saveProfile} noValidate>
+        <h2>Personal details</h2>
+        <Field label="Email" id="email" hint="Your email is your login and can’t be changed here."><input id="email" value={user.email} disabled /></Field>
+        <Field label="Full name" id="name" error={profileErrors.name}><input id="name" value={profile.name} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} /></Field>
+        <Field label="Phone" id="phone" error={profileErrors.phone}><input id="phone" type="tel" value={profile.phone} onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))} /></Field>
+        <button className="btn btn-primary" disabled={savingProfile}>{savingProfile ? "Saving…" : "Save changes"}</button>
+      </form>
 
-        <div className="settings-card">
-          <h2>Notification Preferences</h2>
-          <p>Choose which updates you want to receive.</p>
+      <form className="panel" onSubmit={savePassword} noValidate>
+        <h2>Change password</h2>
+        <Field label="Current password" id="current" error={pwErrors.currentPassword}><input id="current" type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} /></Field>
+        <Field label="New password" id="new" error={pwErrors.newPassword}><input id="new" type="password" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))} /></Field>
+        <Field label="Confirm new password" id="confirm" error={pwErrors.confirm}><input id="confirm" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} /></Field>
+        <button className="btn btn-primary" disabled={savingPw}>{savingPw ? "Updating…" : "Update password"}</button>
+      </form>
 
-          <div className="setting-option">
-            <div>
-              <h3>Order Updates</h3>
-              <p>Receive updates about your purchases.</p>
-            </div>
-
-            <input
-              type="checkbox"
-              name="orderUpdates"
-              checked={settings.orderUpdates}
-              onChange={handleToggle}
-            />
-          </div>
-
-          <div className="setting-option">
-            <div>
-              <h3>Resale Updates</h3>
-              <p>Get notified about your resale listings.</p>
-            </div>
-
-            <input
-              type="checkbox"
-              name="resaleUpdates"
-              checked={settings.resaleUpdates}
-              onChange={handleToggle}
-            />
-          </div>
-
-          <div className="setting-option">
-            <div>
-              <h3>Promotional Emails</h3>
-              <p>Receive offers and updates from EVOLVO.</p>
-            </div>
-
-            <input
-              type="checkbox"
-              name="promotionalEmails"
-              checked={settings.promotionalEmails}
-              onChange={handleToggle}
-            />
-          </div>
-        </div>
-
-        <div className="settings-card">
-          <h2>Privacy Settings</h2>
-          <p>Manage how your profile is displayed.</p>
-
-          <div className="setting-option">
-            <div>
-              <h3>Profile Visibility</h3>
-              <p>Allow your profile to be visible to other users.</p>
-            </div>
-
-            <input
-              type="checkbox"
-              name="profileVisibility"
-              checked={settings.profileVisibility}
-              onChange={handleToggle}
-            />
-          </div>
-        </div>
-
-        <button
-          className="save-settings-btn"
-          onClick={handleSave}
-        >
-          Save Preferences
-        </button>
-
-        {message && (
-          <p className="form-message success">{message}</p>
-        )}
-
-      </div>
-    </section>
-  )
+      <section className="panel">
+        <h2>Session</h2>
+        <p className="muted">Log out of EVOLVO on this device.</p>
+        <button type="button" className="btn btn-outline" onClick={logout}>Log out</button>
+      </section>
+    </div>
+  );
 }
-
-export default AccountSettings

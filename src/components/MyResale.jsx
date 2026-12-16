@@ -1,272 +1,209 @@
-import { useState } from 'react'
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import useAsync from "../hooks/useAsync";
+import { useToast } from "../context/toast";
+import { createResaleListing, fetchEligibleItems, fetchMyListings, removeResaleListing, updateResaleListing } from "../services/api";
+import { CONDITION_LABELS, LISTING_STATUS_LABELS, compressImage, formatDate, formatPrice } from "../utils/format";
+import ProductImage from "./ui/ProductImage";
+import { EmptyState, ErrorState, ListSkeleton } from "./ui/States";
+import { Field, Modal, PageHeader, StatusBadge } from "./ui/Misc";
 
-function MyResale() {
-  const [resaleProducts, setResaleProducts] = useState([
-    {
-      id: 1,
-      name: 'Wireless Headphones',
-      originalPrice: 1499,
-      resalePrice: 900,
-      emoji: '🎧',
-      condition: 'Good',
-      status: 'Available',
-    },
-    {
-      id: 2,
-      name: 'Minimal Desk Lamp',
-      originalPrice: 899,
-      resalePrice: 500,
-      emoji: '💡',
-      condition: 'Like New',
-      status: 'Under Review',
-    },
-  ])
+const MAX_IMAGES = 4;
 
-  const [showForm, setShowForm] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
+function ImagePicker({ images, onChange }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    originalPrice: '',
-    resalePrice: '',
-    condition: 'Good',
-  })
-
-  const handleChange = (event) => {
-    const { name, value } = event.target
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }))
-
-    setError('')
-    setSuccess('')
-  }
-
-  const handleSubmit = (event) => {
-    event.preventDefault()
-
-    const original = Number(formData.originalPrice)
-    const resale = Number(formData.resalePrice)
-
-    if (!formData.name.trim()) {
-      setError('Please enter the product name.')
-      return
+  const add = async (event) => {
+    const files = Array.from(event.target.files || []).slice(0, MAX_IMAGES - images.length);
+    event.target.value = "";
+    if (!files.length) return;
+    setBusy(true);
+    try {
+      const compressed = await Promise.all(files.map((file) => compressImage(file)));
+      onChange([...images, ...compressed].slice(0, MAX_IMAGES));
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
     }
-
-    if (original <= 0 || resale <= 0) {
-      setError('Please enter valid product prices.')
-      return
-    }
-
-    if (resale >= original) {
-      setError('Resale price should be lower than original price.')
-      return
-    }
-
-    const newProduct = {
-      id: Date.now(),
-      name: formData.name.trim(),
-      originalPrice: original,
-      resalePrice: resale,
-      emoji: '📦',
-      condition: formData.condition,
-      status: 'Under Review',
-    }
-
-    setResaleProducts((previous) => [
-      newProduct,
-      ...previous,
-    ])
-
-    setFormData({
-      name: '',
-      originalPrice: '',
-      resalePrice: '',
-      condition: 'Good',
-    })
-
-    setShowForm(false)
-    setError('')
-    setSuccess('Your product has been submitted for review!')
-  }
-
-  const handleCancel = () => {
-    setShowForm(false)
-    setError('')
-    setFormData({
-      name: '',
-      originalPrice: '',
-      resalePrice: '',
-      condition: 'Good',
-    })
-  }
+  };
 
   return (
-    <section className="resale-page">
-      <div className="page-heading">
-        <p className="section-label">GIVE PRODUCTS A SECOND LIFE</p>
-        <h1>My Resale</h1>
-        <p>Resell your previously purchased products on EVOLVO.</p>
-      </div>
-
-      <div className="resale-info">
-        <h2>Continue the Product Lifecycle ♻️</h2>
-        <p>
-          Your shopping journey doesn't end after buying.
-          List eligible products for resale and let someone
-          else enjoy them.
-        </p>
-      </div>
-
-      <div className="resale-summary">
-        <div>
-          <span>Total Listings</span>
-          <h2>{resaleProducts.length}</h2>
-        </div>
-
-        <div>
-          <span>Available</span>
-          <h2>
-            {resaleProducts.filter(
-              (product) => product.status === 'Available'
-            ).length}
-          </h2>
-        </div>
-
-        <div>
-          <span>Under Review</span>
-          <h2>
-            {resaleProducts.filter(
-              (product) => product.status === 'Under Review'
-            ).length}
-          </h2>
-        </div>
-      </div>
-
-      {success && (
-        <p className="form-message success">{success}</p>
-      )}
-
-      {showForm && (
-        <form className="resale-form" onSubmit={handleSubmit}>
-          <h2>List a Product</h2>
-
-          <label>Product Name</label>
-          <input
-            type="text"
-            name="name"
-            value={formData.name}
-            onChange={handleChange}
-            placeholder="Enter product name"
-          />
-
-          <label>Original Purchase Price (₹)</label>
-          <input
-            type="number"
-            name="originalPrice"
-            min="1"
-            value={formData.originalPrice}
-            onChange={handleChange}
-            placeholder="Enter original price"
-          />
-
-          <label>Expected Resale Price (₹)</label>
-          <input
-            type="number"
-            name="resalePrice"
-            min="1"
-            value={formData.resalePrice}
-            onChange={handleChange}
-            placeholder="Enter resale price"
-          />
-
-          <label>Product Condition</label>
-          <select
-            name="condition"
-            value={formData.condition}
-            onChange={handleChange}
-          >
-            <option value="Like New">Like New</option>
-            <option value="Good">Good</option>
-            <option value="Fair">Fair</option>
-          </select>
-
-          {error && (
-            <p className="form-error">{error}</p>
-          )}
-
-          <div className="resale-form-actions">
-            <button type="submit" className="list-product-btn">
-              Submit Listing
-            </button>
-
-            <button
-              type="button"
-              className="resale-cancel-btn"
-              onClick={handleCancel}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      <div className="resale-heading">
-        <h2>Your Resale Listings</h2>
-
-        {!showForm && (
-          <button
-            className="list-product-btn"
-            onClick={() => {
-              setShowForm(true)
-              setSuccess('')
-            }}
-          >
-            + List a Product for Resale
-          </button>
-        )}
-      </div>
-
-      <div className="resale-list">
-        {resaleProducts.map((product) => (
-          <div className="resale-card" key={product.id}>
-            <div className="resale-image">
-              {product.emoji}
-            </div>
-
-            <div className="resale-details">
-              <h3>{product.name}</h3>
-
-              <p>
-                Original Price: ₹
-                {product.originalPrice.toLocaleString('en-IN')}
-              </p>
-
-              <p>
-                Resale Price: ₹
-                {product.resalePrice.toLocaleString('en-IN')}
-              </p>
-
-              <p>Condition: {product.condition}</p>
-
-              <span
-                className={`resale-status ${
-                  product.status === 'Available'
-                    ? 'available'
-                    : 'review'
-                }`}
-              >
-                {product.status}
-              </span>
-            </div>
+    <div>
+      <div className="thumb-row">
+        {images.map((src, i) => (
+          <div key={i} className="thumb">
+            <img src={src} alt={`Upload ${i + 1}`} />
+            <button type="button" aria-label={`Remove image ${i + 1}`} onClick={() => onChange(images.filter((_, n) => n !== i))}>×</button>
           </div>
         ))}
+        {images.length < MAX_IMAGES && (
+          <label className="thumb add">
+            <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={add} />
+            {busy ? "…" : "+ Add photo"}
+          </label>
+        )}
       </div>
-    </section>
-  )
+      <small className="hint">Up to {MAX_IMAGES} photos. They are resized automatically.</small>
+    </div>
+  );
 }
 
-export default MyResale
+function ListingForm({ eligible, listing, onDone, onClose }) {
+  const toast = useToast();
+  const editing = Boolean(listing);
+  const [pick, setPick] = useState(eligible?.[0] ? `${eligible[0].orderId}|${eligible[0].product._id}` : "");
+  const [form, setForm] = useState({
+    condition: listing?.condition || "good",
+    askingPrice: listing?.askingPrice || "",
+    description: listing?.description || "",
+  });
+  const [images, setImages] = useState(listing?.images || []);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const selected = editing ? null : eligible.find((e) => `${e.orderId}|${e.product._id}` === pick);
+  const maxPrice = editing ? listing.originalPrice : selected?.purchasePrice;
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (!editing && !selected) return setError("Choose a product to sell.");
+    if (!form.askingPrice || Number(form.askingPrice) <= 0) return setError("Enter your asking price.");
+    if (maxPrice && Number(form.askingPrice) > maxPrice) return setError(`Price cannot exceed what you paid (${formatPrice(maxPrice)}).`);
+    if (!form.description.trim()) return setError("Add a short description.");
+
+    setSaving(true);
+    try {
+      const body = { ...form, askingPrice: Number(form.askingPrice), images };
+      if (editing) await updateResaleListing(listing._id, body);
+      else await createResaleListing({ ...body, orderId: selected.orderId, productId: selected.product._id });
+      toast.success(editing ? "Listing updated and sent for review" : "Listing submitted for approval");
+      onDone();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal title={editing ? "Edit listing" : "Sell a product"} onClose={onClose}>
+      <form className="stack" onSubmit={submit} noValidate>
+        <h2>{editing ? "Edit listing" : "Sell a product"}</h2>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+
+        {!editing && (
+          <Field label="Product you own" id="pick" hint="Only items from your delivered orders can be resold.">
+            <select id="pick" value={pick} onChange={(e) => setPick(e.target.value)}>
+              {eligible.map((e) => (
+                <option key={`${e.orderId}|${e.product._id}`} value={`${e.orderId}|${e.product._id}`}>{e.name} — paid {formatPrice(e.purchasePrice)}</option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        <div className="form-grid">
+          <Field label="Condition" id="condition">
+            <select id="condition" value={form.condition} onChange={(e) => setForm({ ...form, condition: e.target.value })}>
+              {Object.entries(CONDITION_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </Field>
+          <Field label="Asking price (₹)" id="price" hint={maxPrice ? `Maximum ${formatPrice(maxPrice)}` : undefined}>
+            <input id="price" type="number" min="1" max={maxPrice || undefined} value={form.askingPrice} onChange={(e) => setForm({ ...form, askingPrice: e.target.value })} />
+          </Field>
+        </div>
+        <Field label="Description" id="desc"><textarea id="desc" rows="4" maxLength="2000" placeholder="Age, wear, what’s included…" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+        <ImagePicker images={images} onChange={setImages} />
+
+        <div className="btn-row">
+          <button className="btn btn-primary" disabled={saving}>{saving ? "Saving…" : editing ? "Save & resubmit" : "Submit for approval"}</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export default function MyResale() {
+  const toast = useToast();
+  const listings = useAsync(fetchMyListings, []);
+  const eligible = useAsync(fetchEligibleItems, []);
+  const [modal, setModal] = useState(null);
+
+  const refresh = () => {
+    listings.reload();
+    eligible.reload();
+    setModal(null);
+  };
+
+  const remove = async (listing) => {
+    if (!window.confirm(`Remove “${listing.title}” from the marketplace?`)) return;
+    try {
+      await removeResaleListing(listing._id);
+      toast.success("Listing removed");
+      refresh();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const items = (listings.data?.listings || []).filter((l) => l.status !== "removed");
+  const eligibleItems = eligible.data?.items || [];
+
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Resale"
+        title="My resale"
+        subtitle="Sell products you bought on EVOLVO. Every listing is reviewed by our team first."
+        actions={<button type="button" className="btn btn-primary" disabled={!eligibleItems.length} onClick={() => setModal({ type: "new" })}>+ Sell a product</button>}
+      />
+
+      <section className="panel">
+        <h2>Ready to resell</h2>
+        {eligible.loading && !eligible.data ? <ListSkeleton rows={1} /> : eligibleItems.length === 0 ? (
+          <p className="muted">Products appear here once your order is <strong>delivered</strong>. <Link className="inline-link" to="/orders">View my orders</Link></p>
+        ) : (
+          <ul className="plain-list">
+            {eligibleItems.map((e) => (
+              <li key={`${e.orderId}${e.product._id}`}>
+                <ProductImage src={e.product.image} emoji={e.product.emoji} alt={e.name} className="cart-thumb" />
+                <div><strong>{e.name}</strong><small className="muted">Delivered {formatDate(e.deliveredAt)} · paid {formatPrice(e.purchasePrice)} · {e.available} available</small></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <h2 className="section-title">Your listings</h2>
+      {listings.error ? <ErrorState error={listings.error} onRetry={listings.reload} /> : listings.loading && !listings.data ? <ListSkeleton /> : items.length === 0 ? (
+        <EmptyState icon="♻️" title="No listings yet" message="List a delivered product to give it a second life." />
+      ) : (
+        <div className="stack">
+          {items.map((l) => (
+            <article key={l._id} className="listing-row">
+              <ProductImage src={l.images?.[0]} emoji={l.product?.emoji || "♻️"} alt={l.title} className="cart-thumb lg" />
+              <div className="grow">
+                <div className="row-between"><strong>{l.title}</strong><StatusBadge status={l.status} label={LISTING_STATUS_LABELS[l.status]} /></div>
+                <small className="muted">{CONDITION_LABELS[l.condition]} · asking {formatPrice(l.askingPrice)} (paid {formatPrice(l.originalPrice)}) · listed {formatDate(l.createdAt)}</small>
+                {l.status === "rejected" && <p className="alert alert-error">Rejected: {l.reviewNote}</p>}
+                {l.status === "sold" && <p className="note">Sold on {formatDate(l.soldAt)}. The buyer pays cash on delivery.</p>}
+              </div>
+              {["pending_review", "rejected", "approved"].includes(l.status) && (
+                <div className="btn-row">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setModal({ type: "edit", listing: l })}>Edit</button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(l)}>Remove</button>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {modal?.type === "new" && <ListingForm eligible={eligibleItems} onDone={refresh} onClose={() => setModal(null)} />}
+      {modal?.type === "edit" && <ListingForm listing={modal.listing} onDone={refresh} onClose={() => setModal(null)} />}
+    </div>
+  );
+}

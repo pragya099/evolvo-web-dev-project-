@@ -1,81 +1,36 @@
+import { Link } from "react-router-dom";
 
-
-function Footer({ onNavigate }) {
+export default function Footer() {
   return (
     <footer className="footer">
-      <div className="footer-container">
-
+      <div className="footer-grid">
         <div className="footer-brand">
           <h2>EVOLVO<span>.</span></h2>
-          <p>
-            Shop smarter. Live better. Give every product
-            a longer life.
-          </p>
+          <p>Shop smarter. Live better. Give every product a longer life.</p>
         </div>
 
-        <div className="footer-links">
+        <nav className="footer-col" aria-label="Explore">
           <h3>Explore</h3>
+          <Link to="/products">Shop all products</Link>
+          <Link to="/marketplace">Resale marketplace</Link>
+          <Link to="/assistant">AI assistant</Link>
+          <Link to="/about">About EVOLVO</Link>
+        </nav>
 
-          <a href="#home" onClick={(e) => onNavigate(e, '#home')}>
-            Home
-          </a>
+        <nav className="footer-col" aria-label="Your account">
+          <h3>Your account</h3>
+          <Link to="/account">My account</Link>
+          <Link to="/orders">My orders</Link>
+          <Link to="/my-resale">Sell a product</Link>
+          <Link to="/wishlist">Wishlist</Link>
+        </nav>
 
-          <a href="#products" onClick={(e) => onNavigate(e, 'products')}>
-            Products
-          </a>
-
-          <a href="#about" onClick={(e) => onNavigate(e, 'about')}>
-            About Us
-          </a>
-
-          <a href="#ai" onClick={(e) => onNavigate(e, 'ai')}>
-            AI Assistant
-          </a>
-
-          <a href="#marketplace" onClick={(e) => onNavigate(e, 'marketplace')}>
-            Resale Marketplace
-          </a>
+        <div className="footer-col">
+          <h3>Our promise</h3>
+          <p>Honest product information, secure accounts and a second life for the things you no longer need.</p>
         </div>
-
-        <div className="footer-links">
-          <h3>Your Account</h3>
-
-          <a href="#login" onClick={(e) => onNavigate(e, 'login')}>
-            Login
-          </a>
-
-          <a href="#signup" onClick={(e) => onNavigate(e, 'signup')}>
-            Create Account
-          </a>
-
-          <a href="#orders" onClick={(e) => onNavigate(e, 'orders')}>
-            My Orders
-          </a>
-
-          <a href="#resale" onClick={(e) => onNavigate(e, 'resale')}>
-            My Resale
-          </a>
-        </div>
-
-        <div className="footer-links">
-          <h3>Our Mission</h3>
-          <p>Discover</p>
-          <p>Buy</p>
-          <p>Maintain</p>
-          <p>Resell & Reuse</p>
-        </div>
-
       </div>
-
-      <div className="footer-bottom">
-        <p>
-          © {new Date().getFullYear()} EVOLVO. All rights reserved.
-        </p>
-
-        <p>Designed for a circular future 🌱</p>
-      </div>
+      <div className="footer-bottom">© {new Date().getFullYear()} EVOLVO. All rights reserved.</div>
     </footer>
-  )
+  );
 }
-
-export default Footer

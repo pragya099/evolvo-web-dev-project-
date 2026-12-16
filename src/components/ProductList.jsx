@@ -1,33 +1,11 @@
-import ProductCard from './ProductCard'
+import ProductCard from "./ProductCard";
 
-function ProductList({
-  products,
-  addToCart,
-  addToWishlist,
-  wishlist = [],
-}) {
-  // Show a message if no products match the search
-  if (products.length === 0) {
-    return (
-      <p className="no-results">
-        No products found.
-      </p>
-    )
-  }
-
+export default function ProductList({ products }) {
   return (
     <div className="product-grid">
       {products.map((product) => (
-        <ProductCard
-          key={product.id}
-          product={product}
-          addToCart={addToCart}
-          addToWishlist={addToWishlist}
-          wishlist={wishlist}
-        />
+        <ProductCard key={product._id} product={product} />
       ))}
     </div>
-  )
+  );
 }
-
-export default ProductList
